@@ -2,21 +2,92 @@
 
 @theme {
   --color-crema: #FAF6EE;
+  --color-arena: #F5F0E1;
   --color-cafe: #1F1813;
   --color-terracota: #B05C3B;
+  --color-oscuro: #3B2E25;
+  --color-suave: #7A6A5C;
+  --color-borde: #E6DCC8;
+  --color-oliva: #6B7B3C;
+  --color-ambar: #F4B860;
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-sans: var(--font-montserrat), system-ui, sans-serif;
+  --ease-salida: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  body {
+    @apply bg-crema text-cafe antialiased;
+  }
+  h1, h2 {
+    @apply font-display;
+  }
 }
 
 @layer components {
   .input {
-    @apply w-full rounded-lg border border-cafe/20 bg-white px-3 py-2;
+    @apply w-full rounded-lg border border-borde bg-white px-3 py-2.5 text-sm transition-colors duration-150 focus:border-terracota focus:outline-none focus:ring-2 focus:ring-terracota/20;
   }
   .btn {
-    @apply rounded-lg bg-terracota px-4 py-2 font-medium text-crema;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-terracota px-4 py-2 text-sm font-semibold text-white transition-transform duration-150 ease-out active:scale-[0.97];
+  }
+  .btn-claro {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-borde bg-white px-4 py-2 text-sm font-semibold text-cafe transition-transform duration-150 ease-out active:scale-[0.97];
   }
   .card {
-    @apply rounded-xl border border-cafe/10 bg-white p-4;
+    @apply rounded-xl border border-borde bg-white p-4 sm:p-5;
   }
   .label {
-    @apply block text-sm text-cafe/70;
+    @apply block text-xs font-medium text-suave;
+  }
+  .titulo {
+    @apply text-3xl font-semibold tracking-tight sm:text-4xl;
+  }
+  .cifra {
+    @apply font-semibold tabular-nums;
+  }
+  .th {
+    @apply whitespace-nowrap px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wider text-suave;
+  }
+  .td {
+    @apply whitespace-nowrap px-3 py-3 tabular-nums;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    background-color: #9a4d30;
+  }
+  .btn-claro:hover {
+    background-color: var(--color-arena);
+  }
+}
+
+.entrada {
+  animation: entrada 320ms var(--ease-salida) both;
+}
+
+@keyframes entrada {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.barra {
+  transform-origin: left;
+  animation: barra 600ms var(--ease-salida) both;
+}
+
+@keyframes barra {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entrada,
+  .barra {
+    animation: none;
   }
 }

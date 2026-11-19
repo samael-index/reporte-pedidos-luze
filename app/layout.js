@@ -1,23 +1,17 @@
-import Link from 'next/link'
+import { Cormorant, Montserrat } from 'next/font/google'
 import './globals.css'
 
+const cormorant = Cormorant({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-cormorant' })
+const montserrat = Montserrat({ subsets: ['latin'], variable: '--font-montserrat' })
+
 export const metadata = { title: 'Velas Luze · Pedidos' }
+export const viewport = { width: 'device-width', initialScale: 1 }
 export const dynamic = 'force-dynamic'
 
 export default function Layout({ children }) {
   return (
-    <html lang="es">
-      <body className="min-h-screen bg-crema text-cafe">
-        <header className="bg-cafe text-crema">
-          <nav className="mx-auto flex max-w-2xl items-center gap-4 p-4 text-sm">
-            <Link href="/" className="mr-auto text-base font-semibold">Velas Luze</Link>
-            <Link href="/">Pedidos</Link>
-            <Link href="/materiales">Materiales</Link>
-            <Link href="/resumen">Resumen</Link>
-          </nav>
-        </header>
-        <main className="mx-auto max-w-2xl space-y-4 p-4">{children}</main>
-      </body>
+    <html lang="es" className={`${cormorant.variable} ${montserrat.variable}`}>
+      <body className="min-h-screen font-sans">{children}</body>
     </html>
   )
 }

@@ -18,6 +18,12 @@ export async function entrar(form) {
   redirect('/')
 }
 
+export async function salir() {
+  const jar = await cookies()
+  jar.delete('sesion')
+  redirect('/login')
+}
+
 export async function guardarPedido(id, form) {
   const datos = {
     cliente: form.get('cliente'),
@@ -27,6 +33,8 @@ export async function guardarPedido(id, form) {
     fecha_entrada: form.get('fecha_entrada'),
     fecha_entrega: form.get('fecha_entrega') || null,
     total: form.get('total') || 0,
+    unidades: form.get('unidades') || 0,
+    otros_costos: form.get('otros_costos') || 0,
     estado: form.get('estado'),
   }
   if (id) ok(await db().from('pedidos').update(datos).eq('id', id))
@@ -38,7 +46,7 @@ export async function guardarPedido(id, form) {
 export async function borrarPedido(id) {
   ok(await db().from('pedidos').delete().eq('id', id))
   revalidatePath('/', 'layout')
-  redirect('/')
+  redirect('/pedidos')
 }
 
 export async function agregarMaterial(pedido_id, form) {
@@ -70,6 +78,7 @@ export async function guardarMaterial(id, form) {
     nombre: form.get('nombre'),
     unidad: form.get('unidad'),
     costo_unitario: form.get('costo_unitario') || 0,
+    es_cera: form.get('es_cera') === 'on',
   }
   if (id) ok(await db().from('materiales').update(datos).eq('id', id))
   else ok(await db().from('materiales').insert(datos))
@@ -78,5 +87,27 @@ export async function guardarMaterial(id, form) {
 
 export async function borrarMaterial(id) {
   ok(await db().from('materiales').delete().eq('id', id))
+  revalidatePath('/', 'layout')
+}
+
+export async function guardarCompra(form) {
+  const material_id = form.get('material_id')
+  const cantidad = Number(form.get('cantidad'))
+  const costo_total = Number(form.get('costo_total') || 0)
+  ok(await db().from('compras').insert({
+    material_id,
+    cantidad,
+    costo_total,
+    fecha: form.get('fecha'),
+    nota: form.get('nota') || null,
+  }))
+  if (form.get('actualizar') === 'on' && cantidad > 0 && costo_total > 0) {
+    ok(await db().from('materiales').update({ costo_unitario: costo_total / cantidad }).eq('id', material_id))
+  }
+  revalidatePath('/', 'layout')
+}
+
+export async function borrarCompra(id) {
+  ok(await db().from('compras').delete().eq('id', id))
   revalidatePath('/', 'layout')
 }
