@@ -1,9 +1,10 @@
 import Link from 'next/link'
-import { ArrowLeft, MessageCircle, Trash2, X } from 'lucide-react'
+import { ArrowLeft, MessageCircle, X } from 'lucide-react'
 import PedidoForm from '@/components/PedidoForm'
 import MaterialPicker from '@/components/MaterialPicker'
+import BorrarPedido from '@/components/BorrarPedido'
 import { Estado, Kpi } from '@/components/ui'
-import { agregarAbono, agregarMaterial, borrarPedido, quitarAbono, quitarMaterial } from '@/app/actions'
+import { agregarAbono, agregarMaterial, quitarAbono, quitarMaterial } from '@/app/actions'
 import { db, ok } from '@/lib/db'
 import { cantidad, dinero, fecha, hoy, margen, porUnidad, whatsapp } from '@/lib/format'
 
@@ -101,11 +102,7 @@ export default async function Pedido({ params }) {
         </div>
       </section>
 
-      <form action={borrarPedido.bind(null, pedido.id)}>
-        <button className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-suave transition-colors duration-150 hover:text-terracota">
-          <Trash2 size={16} /> Eliminar pedido
-        </button>
-      </form>
+      <BorrarPedido id={pedido.id} cliente={pedido.cliente} texto="Eliminar pedido" />
     </>
   )
 }

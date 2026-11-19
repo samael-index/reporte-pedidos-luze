@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { CalendarDays, MessageCircle, Plus } from 'lucide-react'
+import BorrarPedido from '@/components/BorrarPedido'
 import { Encabezado, Estado } from '@/components/ui'
 import { db, ok } from '@/lib/db'
 import { ESTADOS, dinero, fecha, margen, semana, whatsapp } from '@/lib/format'
@@ -58,6 +59,7 @@ export default async function Pedidos({ searchParams }) {
                     <MessageCircle size={18} strokeWidth={1.75} />
                   </a>
                 )}
+                <BorrarPedido id={p.id} cliente={p.cliente} />
               </div>
             </article>
           )
