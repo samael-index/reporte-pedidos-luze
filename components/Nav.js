@@ -7,7 +7,7 @@ import { Banknote, CalendarRange, ClipboardList, LayoutDashboard, LogOut, Menu, 
 
 const GRUPOS = [
   { titulo: 'Principal', items: [['/', 'Panel', LayoutDashboard], ['/pedidos', 'Pedidos', ClipboardList]] },
-  { titulo: 'Producción', items: [['/materiales', 'Inventario', Package], ['/compras', 'Compras', ShoppingCart]] },
+  { titulo: 'Producción', items: [['/materiales', 'Insumos', Package], ['/compras', 'Compras', ShoppingCart]] },
   { titulo: 'Dinero', items: [['/cobros', 'Por cobrar', Banknote], ['/resumen', 'Resumen', CalendarRange]] },
 ]
 

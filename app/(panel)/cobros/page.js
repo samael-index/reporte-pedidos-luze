@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { MessageCircle } from 'lucide-react'
-import { Encabezado, Estado, Kpi } from '@/components/ui'
+import { Encabezado, Kpi, Plazo } from '@/components/ui'
 import { db, ok } from '@/lib/db'
-import { dinero, fecha, suma, whatsapp } from '@/lib/format'
+import { dinero, suma, whatsapp } from '@/lib/format'
 
 export default async function Cobros() {
   const pedidos = ok(await db().from('pedidos_calc').select().gt('saldo', 0).order('fecha_entrega', { nullsFirst: false }))
@@ -11,7 +11,7 @@ export default async function Cobros() {
     <>
       <Encabezado titulo="Por cobrar" texto="Pedidos con saldo pendiente, los más próximos primero." />
       <div className="grid grid-cols-2 gap-3">
-        <Kpi titulo="Total por cobrar" valor={dinero(suma(pedidos, 'saldo'))} destacado />
+        <Kpi titulo="Me deben en total" valor={dinero(suma(pedidos, 'saldo'))} destacado />
         <Kpi titulo="Pedidos con saldo" valor={pedidos.length} />
       </div>
       <section className="entrada card !p-0">
@@ -20,7 +20,7 @@ export default async function Cobros() {
             <li key={p.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
               <div className="min-w-0 flex-1">
                 <Link href={`/pedidos/${p.id}`} className="block truncate font-semibold">{p.cliente}</Link>
-                <p className="flex flex-wrap items-center gap-2 text-xs text-suave"><Estado estado={p.estado} /> Entrega {fecha(p.fecha_entrega)}</p>
+                <div className="mt-1"><Plazo fecha={p.fecha_entrega} estado={p.estado} /></div>
               </div>
               <div className="text-right">
                 <b className="cifra text-terracota">{dinero(p.saldo)}</b>

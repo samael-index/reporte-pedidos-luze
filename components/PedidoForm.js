@@ -28,10 +28,7 @@ export default function PedidoForm({ pedido = {} }) {
       <label className="label">Total a cobrar
         <input name="total" type="number" inputMode="numeric" defaultValue={pedido.total} className="input mt-1 text-cafe" />
       </label>
-      <label className="label">Otros costos
-        <input name="otros_costos" type="number" inputMode="numeric" min="0" defaultValue={pedido.otros_costos || ''} placeholder="Empaque, envío…" className="input mt-1 text-cafe" />
-      </label>
-      <label className="label">Estado
+      <label className="label col-span-2">Estado
         <select name="estado" defaultValue={pedido.estado} className="input mt-1 capitalize text-cafe">
           {ESTADOS.map(e => <option key={e}>{e}</option>)}
         </select>

@@ -34,7 +34,6 @@ export async function guardarPedido(id, form) {
     fecha_entrega: form.get('fecha_entrega') || null,
     total: form.get('total') || 0,
     unidades: form.get('unidades') || 0,
-    otros_costos: form.get('otros_costos') || 0,
     estado: form.get('estado'),
   }
   if (id) ok(await db().from('pedidos').update(datos).eq('id', id))
@@ -109,5 +108,20 @@ export async function guardarCompra(form) {
 
 export async function borrarCompra(id) {
   ok(await db().from('compras').delete().eq('id', id))
+  revalidatePath('/', 'layout')
+}
+
+export async function avanzarEstado(id, estado) {
+  ok(await db().from('pedidos').update({ estado }).eq('id', id))
+  revalidatePath('/', 'layout')
+}
+
+export async function agregarGasto(pedido_id, form) {
+  ok(await db().from('gastos').insert({ pedido_id, nombre: form.get('nombre'), valor: form.get('valor') || 0 }))
+  revalidatePath('/', 'layout')
+}
+
+export async function quitarGasto(id) {
+  ok(await db().from('gastos').delete().eq('id', id))
   revalidatePath('/', 'layout')
 }

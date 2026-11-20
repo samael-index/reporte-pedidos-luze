@@ -3,18 +3,19 @@ import { ArrowLeft, MessageCircle, X } from 'lucide-react'
 import PedidoForm from '@/components/PedidoForm'
 import MaterialPicker from '@/components/MaterialPicker'
 import BorrarPedido from '@/components/BorrarPedido'
-import { Estado, Kpi } from '@/components/ui'
-import { agregarAbono, agregarMaterial, quitarAbono, quitarMaterial } from '@/app/actions'
+import { Estado, Kpi, Pasos, Plazo } from '@/components/ui'
+import { agregarAbono, agregarGasto, agregarMaterial, quitarAbono, quitarGasto, quitarMaterial } from '@/app/actions'
 import { db, ok } from '@/lib/db'
 import { cantidad, dinero, fecha, hoy, margen, porUnidad, whatsapp } from '@/lib/format'
 
 export default async function Pedido({ params }) {
   const { id } = await params
-  const [pedido, usados, abonos, materiales] = await Promise.all([
+  const [pedido, usados, abonos, materiales, gastos] = await Promise.all([
     db().from('pedidos_calc').select().eq('id', id).single().then(ok),
     db().from('pedido_materiales').select('id, cantidad, materiales(nombre, unidad, costo_unitario, es_cera)').eq('pedido_id', id).order('id').then(ok),
     db().from('abonos').select().eq('pedido_id', id).order('fecha').then(ok),
     db().from('materiales_stock').select().order('nombre').then(ok),
+    db().from('gastos').select().eq('pedido_id', id).order('id').then(ok),
   ])
 
   const precioU = porUnidad(pedido.total, pedido.unidades)
@@ -31,9 +32,10 @@ export default async function Pedido({ params }) {
       <div className="entrada flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="titulo">{pedido.cliente}</h1>
-          <p className="mt-1 flex items-center gap-2 text-sm text-suave">
-            <Estado estado={pedido.estado} /> Entrega: {fecha(pedido.fecha_entrega)}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Estado estado={pedido.estado} />
+            <Plazo fecha={pedido.fecha_entrega} estado={pedido.estado} />
+          </div>
         </div>
         {pedido.telefono && (
           <a href={whatsapp(pedido.telefono)} target="_blank" rel="noreferrer" className="btn-claro">
@@ -42,10 +44,12 @@ export default async function Pedido({ params }) {
         )}
       </div>
 
+      <div className="entrada card"><Pasos estado={pedido.estado} /></div>
+
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi titulo="Costo total" valor={dinero(pedido.costo)} nota={`Materiales ${dinero(pedido.costo_materiales)} · otros ${dinero(pedido.otros_costos)}`} />
+        <Kpi titulo="Costo total" valor={dinero(pedido.costo)} nota={`Insumos ${dinero(pedido.costo_materiales)} · gastos ${dinero(pedido.gastos_extra)}`} />
         <Kpi titulo="Ganancia" valor={dinero(pedido.ganancia)} nota={`Margen ${margen(pedido)} %`} destacado />
-        <Kpi titulo="Cera usada" valor={pedido.cera_usada > 0 ? `${cantidad(pedido.cera_usada)} g` : '—'} nota={pedido.unidades > 0 && pedido.cera_usada > 0 ? `${cantidad(pedido.cera_usada / pedido.unidades)} g por unidad` : 'Marca la cera en Inventario'} />
+        <Kpi titulo="Cera usada" valor={pedido.cera_usada > 0 ? `${cantidad(pedido.cera_usada)} g` : '—'} nota={pedido.unidades > 0 && pedido.cera_usada > 0 ? `${cantidad(pedido.cera_usada / pedido.unidades)} g por unidad` : 'Marca la cera en Insumos'} />
         <Kpi titulo="Unidades" valor={pedido.unidades || '—'} nota={equilibrio ? `Equilibrio: ${equilibrio} unidades` : 'Indica las unidades'} />
         {costoU !== null && (
           <>
@@ -59,7 +63,7 @@ export default async function Pedido({ params }) {
       <PedidoForm pedido={pedido} />
 
       <section className="entrada card space-y-4">
-        <h2 className="text-2xl font-semibold">Materiales usados</h2>
+        <h2 className="text-2xl font-semibold">Insumos usados</h2>
         <ul className="divide-y divide-borde">
           {usados.map(u => (
             <li key={u.id} className="flex items-center gap-2 py-2.5 text-sm">
@@ -71,9 +75,30 @@ export default async function Pedido({ params }) {
               </form>
             </li>
           ))}
-          {!usados.length && <li className="py-2 text-sm text-suave">Aún no hay materiales en este pedido.</li>}
+          {!usados.length && <li className="py-2 text-sm text-suave">Aún no hay insumos en este pedido.</li>}
         </ul>
         <MaterialPicker materiales={materiales} action={agregarMaterial.bind(null, pedido.id)} />
+      </section>
+
+      <section className="entrada card space-y-4">
+        <h2 className="text-2xl font-semibold">Otros gastos del pedido</h2>
+        <ul className="divide-y divide-borde">
+          {gastos.map(g => (
+            <li key={g.id} className="flex items-center gap-2 py-2.5 text-sm">
+              <span className="flex-1">{g.nombre}</span>
+              <span className="cifra">{dinero(g.valor)}</span>
+              <form action={quitarGasto.bind(null, g.id)}>
+                <button aria-label="Quitar gasto" className="flex size-10 cursor-pointer items-center justify-center rounded-lg text-suave transition-colors duration-150 hover:text-terracota"><X size={16} /></button>
+              </form>
+            </li>
+          ))}
+          {!gastos.length && <li className="py-2 text-sm text-suave">Empaque, envío, mano de obra… lo que gastes en este pedido y no sea insumo.</li>}
+        </ul>
+        <form action={agregarGasto.bind(null, pedido.id)} className="flex flex-wrap gap-2">
+          <input name="nombre" placeholder="Qué fue" required className="input flex-1 basis-40" />
+          <input name="valor" type="number" inputMode="numeric" min="0" placeholder="Valor" required className="input w-32" />
+          <button className="btn">Agregar</button>
+        </form>
       </section>
 
       <section className="entrada card space-y-4">

@@ -1,3 +1,6 @@
+import { Clock } from 'lucide-react'
+import { ESTADOS, fecha, plazo } from '@/lib/format'
+
 export function Encabezado({ titulo, texto, children }) {
   return (
     <div className="entrada flex flex-wrap items-end justify-between gap-3">
@@ -40,4 +43,35 @@ export function Estado({ estado }) {
     entregado: 'bg-cafe text-crema',
   }[estado]
   return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${tono}`}>{estado}</span>
+}
+
+export function Plazo({ fecha: f, estado, corto }) {
+  const p = plazo(f, estado)
+  const tono = {
+    vencido: 'bg-[#B3261E] text-white',
+    urgente: 'bg-terracota text-white',
+    pronto: 'bg-ambar/35 text-[#6B4A0F]',
+    ok: 'bg-arena text-oscuro',
+    sin: 'bg-arena text-suave',
+  }[p.nivel]
+  return (
+    <span className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${tono} ${p.vibra ? (p.nivel === 'pronto' ? 'vibra' : 'vibra-fuerte latido') : ''}`}>
+      <Clock size={12} strokeWidth={2} aria-hidden="true" />
+      {corto ? p.texto : `${f ? fecha(f) + ' · ' : ''}${p.texto}`}
+    </span>
+  )
+}
+
+export function Pasos({ estado }) {
+  const i = ESTADOS.indexOf(estado)
+  return (
+    <ol className="flex items-center gap-1.5" aria-label={`Estado: ${estado}`}>
+      {ESTADOS.map((e, n) => (
+        <li key={e} className="flex flex-1 flex-col gap-1">
+          <span className={`h-1.5 rounded-full transition-colors duration-300 ${n <= i ? (i === 3 ? 'bg-cafe' : 'bg-terracota') : 'bg-borde'}`} />
+          <span className={`text-[10px] capitalize leading-none ${n === i ? 'font-semibold text-cafe' : 'text-suave'}`}>{e}</span>
+        </li>
+      ))}
+    </ol>
+  )
 }

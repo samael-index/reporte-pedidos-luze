@@ -1,37 +1,59 @@
 import Link from 'next/link'
-import { AlertTriangle, Banknote, ClipboardList, Flame, PiggyBank, TrendingUp, Wallet } from 'lucide-react'
-import { Barra, Encabezado, Estado, Kpi } from '@/components/ui'
+import { AlertTriangle, Banknote, CalendarClock, ClipboardList, Flame, PiggyBank, ShoppingCart, TrendingUp, Wallet } from 'lucide-react'
+import { Barra, Encabezado, Kpi, Plazo } from '@/components/ui'
 import { db, ok } from '@/lib/db'
-import { CERA_BAJA, MESES, cantidad, dinero, hoy, margen, porUnidad, suma } from '@/lib/format'
+import { CERA_BAJA, MARGEN_BAJO, MESES, cantidad, diasPara, dinero, hoy, margen, porUnidad, suma } from '@/lib/format'
 
 const corto = n => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(1).replace('.', ',')}M` : Math.abs(n) >= 1e3 ? `$${Math.round(n / 1e3)}k` : dinero(n))
 
 const ultimosMeses = (n = 6) => {
   const [a, m] = hoy().slice(0, 7).split('-').map(Number)
-  return Array.from({ length: n }, (_, i) => {
-    const d = new Date(Date.UTC(a, m - 1 - (n - 1 - i), 1))
-    return d.toISOString().slice(0, 7)
-  })
+  return Array.from({ length: n }, (_, i) => new Date(Date.UTC(a, m - 1 - (n - 1 - i), 1)).toISOString().slice(0, 7))
 }
+
+const recuperado = p => (p.total > 0 ? p.costo * Math.min(1, p.abonado / p.total) : 0)
 
 export default async function Panel({ searchParams }) {
   const { mes } = await searchParams
-  const [todos, stock, usos] = await Promise.all([
+  const [todos, stock, usos, compras] = await Promise.all([
     db().from('pedidos_calc').select().order('fecha_entrega', { nullsFirst: false }).then(ok),
     db().from('materiales_stock').select().then(ok),
     db().from('pedido_materiales').select('pedido_id, cantidad, materiales(nombre, unidad, costo_unitario)').then(ok),
+    db().from('compras').select('costo_total, fecha').then(ok),
   ])
 
   const mesActual = hoy().slice(0, 7)
   const pedidos = mes ? todos.filter(p => p.fecha_entrada.startsWith(mes)) : todos
   const ids = new Set(pedidos.map(p => p.id))
+  const activos = todos.filter(p => p.estado !== 'entregado')
 
   const vendido = suma(pedidos, 'total')
   const costo = suma(pedidos, 'costo')
   const ganancia = suma(pedidos, 'ganancia')
-  const porCobrar = suma(pedidos, 'saldo')
   const unidades = suma(pedidos, 'unidades')
   const enCurso = pedidos.filter(p => p.estado !== 'entregado').length
+
+  const cobrado = suma(pedidos, 'abonado')
+  const paraReinvertir = pedidos.reduce((t, p) => t + recuperado(p), 0)
+  const gananciaCobrada = cobrado - paraReinvertir
+  const comprasPeriodo = compras.filter(c => !mes || c.fecha.startsWith(mes))
+  const reinvertido = suma(comprasPeriodo, 'costo_total') + suma(pedidos, 'gastos_extra')
+  const faltaReinvertir = paraReinvertir - reinvertido
+
+  const faltantes = compras.length
+    ? stock.filter(m => m.disponible < 0).map(m => ({ nombre: m.nombre, unidad: m.unidad, falta: -m.disponible, valor: -m.disponible * m.costo_unitario }))
+    : []
+  const porComprar = suma(faltantes, 'valor')
+
+  const deudores = todos.filter(p => p.saldo > 0).sort((a, b) => b.saldo - a.saldo)
+  const totalDeben = suma(deudores, 'saldo')
+  const entregas = activos.filter(p => p.fecha_entrega).sort((a, b) => a.fecha_entrega.localeCompare(b.fecha_entrega)).slice(0, 5)
+
+  const alertas = [
+    ['Entregas vencidas', activos.filter(p => p.fecha_entrega && diasPara(p.fecha_entrega) < 0)],
+    ['Producen sin abono: ya gastaste en insumos y no te han pagado nada', activos.filter(p => p.costo > 0 && p.abonado === 0)],
+    [`Margen bajo (menos de ${MARGEN_BAJO} %) o con pérdida`, activos.filter(p => p.total > 0 && margen(p) < MARGEN_BAJO)],
+  ].filter(([, l]) => l.length)
 
   const ceras = stock.filter(m => m.es_cera)
   const comprada = suma(ceras, 'comprado')
@@ -71,10 +93,100 @@ export default async function Panel({ searchParams }) {
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi titulo="Pedidos" valor={pedidos.length} nota={`${enCurso} en curso · ${unidades} unidades`} Icono={ClipboardList} />
-        <Kpi titulo="Invertido" valor={dinero(costo)} nota="materiales y otros costos" Icono={PiggyBank} />
-        <Kpi titulo="Vendido" valor={dinero(vendido)} nota={`Por cobrar ${dinero(porCobrar)}`} Icono={Wallet} />
+        <Kpi titulo="Invertido" valor={dinero(costo)} nota="insumos y gastos" Icono={PiggyBank} />
+        <Kpi titulo="Vendido" valor={dinero(vendido)} nota={`Cobrado ${dinero(cobrado)}`} Icono={Wallet} />
         <Kpi titulo="Ganancia" valor={dinero(ganancia)} nota={`Margen ${margen({ total: vendido, ganancia })} %`} Icono={TrendingUp} destacado />
       </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="entrada card space-y-4 border-terracota/40 bg-arena">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-semibold">Me deben</h2>
+            <Banknote size={18} strokeWidth={1.75} className="text-terracota" />
+          </div>
+          <b className="cifra block text-4xl text-terracota">{dinero(totalDeben)}</b>
+          <ul className="divide-y divide-borde/70">
+            {deudores.slice(0, 5).map(p => (
+              <li key={p.id} className="flex items-center gap-3 py-2.5 text-sm">
+                <Link href={`/pedidos/${p.id}`} className="min-w-0 flex-1 truncate font-semibold">{p.cliente}</Link>
+                <b className="cifra">{dinero(p.saldo)}</b>
+              </li>
+            ))}
+            {!deudores.length && <li className="py-2 text-sm text-suave">Nadie te debe nada.</li>}
+          </ul>
+          {deudores.length > 5 && <Link href="/cobros" className="text-sm font-semibold text-terracota">Ver los {deudores.length} saldos</Link>}
+        </div>
+
+        <div className="entrada card space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-semibold">Para cuándo es</h2>
+            <CalendarClock size={18} strokeWidth={1.75} className="text-terracota" />
+          </div>
+          <ul className="divide-y divide-borde">
+            {entregas.map(p => (
+              <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-sm">
+                <Link href={`/pedidos/${p.id}`} className="min-w-0 flex-1 truncate font-semibold">{p.cliente}<span className="font-normal capitalize text-suave"> · {p.estado}</span></Link>
+                <Plazo fecha={p.fecha_entrega} estado={p.estado} />
+              </li>
+            ))}
+            {!entregas.length && <li className="py-2 text-sm text-suave">No hay entregas con fecha.</li>}
+          </ul>
+        </div>
+      </section>
+
+      <section className="entrada card space-y-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-semibold">Tu plata</h2>
+          <ShoppingCart size={18} strokeWidth={1.75} className="text-terracota" />
+        </div>
+        <p className="text-sm text-suave">De lo que ya te pagaron, una parte devuelve lo que costó producir (es para volver a comprar insumos) y el resto es ganancia.</p>
+        <div className="space-y-2">
+          <div className="flex h-3 overflow-hidden rounded-full bg-arena">
+            <div className="bg-terracota" style={{ width: `${cobrado > 0 ? (paraReinvertir / cobrado) * 100 : 0}%` }} />
+            <div className="bg-oliva" style={{ width: `${cobrado > 0 ? (gananciaCobrada / cobrado) * 100 : 0}%` }} />
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-suave">
+            <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-terracota" /> Para reinvertir</span>
+            <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-oliva" /> Ganancia cobrada</span>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div><span className="label">Cobrado</span><b className="cifra text-xl">{dinero(cobrado)}</b></div>
+          <div><span className="label">Para reinvertir</span><b className="cifra text-xl">{dinero(paraReinvertir)}</b></div>
+          <div><span className="label">Ganancia cobrada</span><b className="cifra text-xl text-oliva">{dinero(gananciaCobrada)}</b></div>
+          <div><span className="label">Ganancia por cobrar</span><b className="cifra text-xl">{dinero(ganancia - gananciaCobrada)}</b></div>
+        </div>
+        <div className="grid gap-3 border-t border-borde pt-4 sm:grid-cols-2">
+          <div className="rounded-lg bg-arena p-3 text-sm">
+            <span className="label">Ya reinvertido (compras y gastos)</span>
+            <b className="cifra text-lg">{dinero(reinvertido)}</b>
+            <p className={`mt-1 text-xs ${faltaReinvertir > 0 ? 'font-semibold text-terracota' : 'text-suave'}`}>
+              {faltaReinvertir > 0 ? `Aún te faltan ${dinero(faltaReinvertir)} por reinvertir. No los uses en otra cosa.` : `Ya repusiste lo que costó producir. Lo de más (${dinero(-faltaReinvertir)}) salió de tu ganancia.`}
+            </p>
+          </div>
+          <div className="rounded-lg bg-arena p-3 text-sm">
+            <span className="label">Por comprar para tus pedidos</span>
+            <b className="cifra text-lg">{compras.length ? dinero(porComprar) : '—'}</b>
+            <p className="mt-1 text-xs text-suave">
+              {!compras.length ? 'Registra tu stock en Insumos para ver qué te falta.' : faltantes.length ? faltantes.map(f => `${f.nombre}: ${cantidad(f.falta)} ${f.unidad}`).join(' · ') : 'Tu stock cubre todos los pedidos.'}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {!!alertas.length && (
+        <section className="entrada card space-y-3 border-[#B3261E]/30">
+          <h2 className="flex items-center gap-2 text-2xl font-semibold"><AlertTriangle size={20} className="text-[#B3261E]" /> Ojo con esto</h2>
+          {alertas.map(([titulo, lista]) => (
+            <div key={titulo} className="text-sm">
+              <p className="font-semibold">{titulo}</p>
+              <p className="mt-0.5 flex flex-wrap gap-x-3 text-suave">
+                {lista.map(p => <Link key={p.id} href={`/pedidos/${p.id}`} className="underline decoration-borde underline-offset-2">{p.cliente}</Link>)}
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="entrada card space-y-4">
@@ -84,7 +196,7 @@ export default async function Panel({ searchParams }) {
           </div>
           {comprada === 0 ? (
             <p className="text-sm text-suave">
-              Aún no hay compras de cera. <Link href="/compras" className="font-semibold text-terracota underline">Registra tu inventario</Link> y marca la cera en Inventario para ver cuánto te queda.
+              Aún no hay stock de cera. <Link href="/materiales" className="font-semibold text-terracota underline">Agrégalo en Insumos</Link> para ver cuánto te queda.
             </p>
           ) : (
             <>
@@ -98,16 +210,6 @@ export default async function Panel({ searchParams }) {
                 <p className="flex items-center gap-2 rounded-lg bg-ambar/25 px-3 py-2 text-sm text-[#6B4A0F]">
                   <AlertTriangle size={16} /> Queda poca cera. Pide más antes del próximo pedido.
                 </p>
-              )}
-              {ceras.length > 1 && (
-                <ul className="divide-y divide-borde text-sm">
-                  {ceras.map(c => (
-                    <li key={c.id} className="flex justify-between py-2">
-                      <span>{c.nombre}</span>
-                      <span className="tabular-nums text-suave">{cantidad(c.disponible)} {c.unidad} disponibles</span>
-                    </li>
-                  ))}
-                </ul>
               )}
             </>
           )}
@@ -147,13 +249,12 @@ export default async function Panel({ searchParams }) {
             <thead>
               <tr className="border-b border-borde">
                 <th className="th">Cliente</th>
-                <th className="th">Estado</th>
                 <th className="th text-right">Unid.</th>
                 <th className="th text-right">Cera</th>
                 <th className="th text-right">Costo</th>
                 <th className="th text-right">Ganancia</th>
                 <th className="th text-right">Costo/u</th>
-                <th className="th text-right">Saldo</th>
+                <th className="th text-right">Me deben</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-borde">
@@ -162,7 +263,6 @@ export default async function Panel({ searchParams }) {
                 return (
                   <tr key={p.id} className="transition-colors duration-150 hover:bg-arena/60">
                     <td className="td"><Link href={`/pedidos/${p.id}`} className="font-semibold">{p.cliente}</Link></td>
-                    <td className="td"><Estado estado={p.estado} /></td>
                     <td className="td text-right">{p.unidades || '—'}</td>
                     <td className="td text-right">{p.cera_usada > 0 ? `${cantidad(p.cera_usada)} g` : '—'}</td>
                     <td className="td text-right">{dinero(p.costo)}</td>
@@ -173,7 +273,7 @@ export default async function Panel({ searchParams }) {
                 )
               })}
               {!tabla.length && (
-                <tr><td colSpan="8" className="td text-center text-suave">No hay pedidos en este periodo.</td></tr>
+                <tr><td colSpan="7" className="td text-center text-suave">No hay pedidos en este periodo.</td></tr>
               )}
             </tbody>
           </table>
@@ -182,10 +282,7 @@ export default async function Panel({ searchParams }) {
 
       {!!ranking.length && (
         <section className="entrada card space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-semibold">En qué se va la plata</h2>
-            <Banknote size={18} strokeWidth={1.75} className="text-terracota" />
-          </div>
+          <h2 className="text-2xl font-semibold">En qué se va la plata</h2>
           <ul className="space-y-3">
             {ranking.map(r => (
               <li key={r.nombre} className="space-y-1.5">
