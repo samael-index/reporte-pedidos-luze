@@ -6,4 +6,4 @@ export function proxy(request) {
   return NextResponse.redirect(new URL('/login', request.url))
 }
 
-export const config = { matcher: '/((?!login|_next|favicon.ico).*)' }
+export const config = { matcher: '/((?!login|api/ping|_next|favicon.ico).*)' }
